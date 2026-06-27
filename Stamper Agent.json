@@ -1,0 +1,66 @@
+{
+  "name": "Stamper Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "allowFileUploads": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -592,
+        -128
+      ],
+      "id": "2e56d575-cccd-4456-81a6-a56908737dd9",
+      "name": "When chat message received",
+      "webhookId": "766e94ee-80cc-4241-bdff-72ddff11891e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\n\n// 1. Identify the file attached to the chat\nconst items = $input.all();\nif (!items.length || !items[0].binary) {\n    return [{ json: { output: \"System Alert: No image file found.\" } }];\n}\n\nlet binKey = 'data'; \nif (items[0].json && items[0].json.files && items[0].json.files[0] && items[0].json.files[0].binaryKey) {\n    binKey = items[0].json.files[0].binaryKey;\n}\n\n// 2. Fetch the REAL image data (This handles n8n's filesystem mode!)\nconst originalBuffer = await this.helpers.getBinaryDataBuffer(0, binKey);\n\n// 3. Buffer conversion and Watermark Injection\nconst watermarkText = \"\\n===TRUSTLINK_AUTH_VERIFIED===\\n\";\nconst watermarkBuffer = Buffer.from(watermarkText, 'utf8');\nconst stampedBuffer = Buffer.concat([originalBuffer, watermarkBuffer]);\n\n// 4. Save directly to D: Drive\nconst outputDir = 'D:\\\\TrustLink_Storage';\nif (!fs.existsSync(outputDir)) {\n    fs.mkdirSync(outputDir);\n}\n\nconst ext = items[0].binary[binKey].fileExtension || 'jpg';\nconst fileName = 'stamped_' + Date.now() + '.' + ext;\nconst filePath = path.join(outputDir, fileName);\n\nfs.writeFileSync(filePath, stampedBuffer);\n\n// 5. Return success\nreturn [{ json: { output: `SUCCESS: Image stamped and saved locally to ${filePath}` } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        -128
+      ],
+      "id": "6bb338c5-1f62-48ba-9439-dfd2b3d851e1",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0bc462f9-3816-4b19-ac18-4d9fa951bb0c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b64105ea978ee919c40f052d0d56d8653c872adca496132e8939868973a6903f"
+  },
+  "id": "GBX1xvVwEkY25mRE",
+  "tags": []
+}

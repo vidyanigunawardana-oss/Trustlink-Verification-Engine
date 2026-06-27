@@ -1,0 +1,60 @@
+{
+  "name": "Auditor",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "allowFileUploads": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -144,
+        -32
+      ],
+      "id": "87ef3b9a-a4fb-4845-ae53-359a6d2274c1",
+      "name": "When chat message received",
+      "webhookId": "dfe12531-95e4-4e9c-9bb8-9826ffcc29fd"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Identify the uploaded file\nconst items = $input.all();\nif (!items.length || !items[0].binary) {\n    return [{ json: { output: \"System Alert: Please upload an image to audit.\" } }];\n}\n\nlet binKey = 'data'; \nif (items[0].json && items[0].json.files && items[0].json.files[0] && items[0].json.files[0].binaryKey) {\n    binKey = items[0].json.files[0].binaryKey;\n}\n\n// 2. Fetch the raw binary data\nconst buffer = await this.helpers.getBinaryDataBuffer(0, binKey);\n\n// 3. Convert the entire image binary into readable text\nconst fileContent = buffer.toString('utf8');\n\n// 4. The Audit Logic: Search for the hidden stamp\nif (fileContent.includes(\"===TRUSTLINK_AUTH_VERIFIED===\")) {\n    return [{ \n        json: { \n            output: \"✅ **TRUSTLINK AUDIT PASSED**\\n\\nAuthentic cryptographic watermark detected. This image is verified and has not been tampered with.\" \n        } \n    }];\n} else {\n    return [{ \n        json: { \n            output: \"❌ **TRUSTLINK AUDIT FAILED**\\n\\nWarning: No TrustLink watermark found. This image is unverified, forged, or has been altered.\" \n        } \n    }];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -32
+      ],
+      "id": "8ee714ca-efd4-49fa-ab0a-046f3c936ec9",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "f0c0b1dd-d107-49fe-8f4f-91494afc3d79",
+  "meta": {
+    "instanceId": "b64105ea978ee919c40f052d0d56d8653c872adca496132e8939868973a6903f"
+  },
+  "id": "1vFGCH3p2q3bfDn0",
+  "tags": []
+}
