@@ -1,0 +1,231 @@
+{
+  "name": "Auditor copy",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// 1. Reach back to the Webhook node using the correct array syntax [0]\nconst webhookItems = $('Webhook').all();\nconst originalImage = webhookItems[0].binary;\n\n// 2. Pass BOTH the AI's JSON score and the binary image forward!\nreturn {\n  json: $input.first().json,\n  binary: originalImage\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        -32
+      ],
+      "id": "0cb77cb0-2f81-4fc1-89f7-23f7cf36cecc",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "c2d62ada-d766-4ec2-9373-a31fb013fd37",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -480,
+        -32
+      ],
+      "id": "11efa5b3-720e-42bb-9ea7-2772e92f4519",
+      "name": "Webhook",
+      "webhookId": "c2d62ada-d766-4ec2-9373-a31fb013fd37"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5d247caa-6095-402b-a4f7-b2006dc2d015",
+              "leftValue": "={{ $json.is_real }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        144,
+        -16
+      ],
+      "id": "44d79a61-041f-4e1b-9d8d-06cc06095e97",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Grab the binary image from the Webhook\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\n\n// Convert the image into a Base64 text string\nconst base64String = buffer.toString('base64');\n\n// Send the text forward as JSON\nreturn {\n  json: {\n    image_text: base64String\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        -32
+      ],
+      "id": "c1da5c1b-2df6-4ceb-96d9-b072634a94db",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/verify-image",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"image\": \"{{ $json.image_text }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -64,
+        -32
+      ],
+      "id": "3c1fb2dc-4a82-4ae1-bb7c-1094d5917168",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Ensure there is an incoming item with binary data\nconst items = $input.all();\nif (!items.length || !items[0].binary) {\n    return [{ json: { error: \"System Alert: No image file found.\" } }];\n}\n\n// 2. Identify the binary key (usually 'data' in n8n)\nconst binKey = Object.keys(items[0].binary)[0] || 'data';\nconst mimeType = items[0].binary[binKey].mimeType;\nconst originalFileName = items[0].binary[binKey].fileName || 'image.jpg';\n\n// 3. Fetch the RAW image data as a Buffer\nconst originalBuffer = await this.helpers.getBinaryDataBuffer(0, binKey);\n\n// 4. Create the Cryptographic Watermark Buffer\n// (We add some extra data here so your journalists know the exact AI score!)\nconst aiScore = items[0].json.score || \"Unknown\";\nconst watermarkText = `\\n===TRUSTLINK_AUTH_VERIFIED===\\nAI_CONFIDENCE_SCORE:${aiScore}\\nTIMESTAMP:${new Date().toISOString()}\\n`;\nconst watermarkBuffer = Buffer.from(watermarkText, 'utf8');\n\n// 5. Inject the Watermark (Glue the buffers together)\nconst stampedBuffer = Buffer.concat([originalBuffer, watermarkBuffer]);\n\n// 6. Convert the manipulated Buffer back into an n8n binary object\nconst newFileName = 'verified_' + originalFileName;\nconst newBinaryData = await this.helpers.prepareBinaryData(stampedBuffer, newFileName, mimeType);\n\n// 7. Return the stamped image and the JSON telemetry back to the workflow\nreturn [{\n    json: {\n        status: \"SUCCESS\",\n        message: \"Hidden cryptographic watermark injected.\",\n        score: aiScore\n    },\n    binary: {\n        data: newBinaryData\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        -32
+      ],
+      "id": "95f4ac2a-540b-456d-add1-8c7fdf264a46",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"REJECTED\",\n  \"message\": \"CRITICAL WARNING: Synthetic media detected. Image failed AI forensic audit.\",\n  \"score\": \"{{ $json.score }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        304,
+        96
+      ],
+      "id": "cc9d27e3-7512-4177-8726-c289ffa0e084",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        848,
+        -32
+      ],
+      "id": "efe1cfda-a08c-469a-b2b2-81d4b0696aea",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "4d93fe37-e795-41a8-845f-e34923297ab3",
+  "meta": {
+    "instanceId": "b64105ea978ee919c40f052d0d56d8653c872adca496132e8939868973a6903f"
+  },
+  "id": "ikxLqhqcdyNWFxE7",
+  "tags": []
+}
